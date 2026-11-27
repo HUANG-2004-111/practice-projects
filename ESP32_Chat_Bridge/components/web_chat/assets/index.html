@@ -1,0 +1,298 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#f3f6f8">
+  <title>ESP32 无线留言站</title>
+  <style>
+    :root{color-scheme:light;--ink:#1d3340;--muted:#647782;--line:#dce5e9;--green:#087a65;--soft:#e8f5ef;--paper:#fff}
+    *{box-sizing:border-box}
+    body{margin:0;background:#f3f6f8;color:var(--ink);font:15px/1.65 system-ui,-apple-system,"Segoe UI",sans-serif}
+    button,input,textarea{font:inherit}
+    button{cursor:pointer}
+    button:focus-visible,input:focus-visible,textarea:focus-visible{outline:3px solid #70bdae;outline-offset:3px}
+    .shell{width:min(840px,100%);margin:auto;padding:30px 18px max(24px,env(safe-area-inset-bottom))}
+    .eyebrow{font-size:11px;font-weight:750;letter-spacing:.16em;color:var(--green)}
+    h1{font-size:clamp(26px,5vw,35px);line-height:1.25;letter-spacing:-.04em;margin:9px 0 10px}
+    .intro{margin:0;color:var(--muted);max-width:640px}
+    .connection{display:flex;align-items:center;gap:8px;margin-top:20px;font-weight:650;font-size:13px}
+    .dot{width:8px;height:8px;flex:none;border-radius:50%;background:#8f9aa1}
+    .connection.online .dot{background:#12a47b;box-shadow:0 0 0 4px #e1f2ea}
+    .connection.offline .dot{background:#d39225}
+    .stats{display:flex;gap:8px;flex-wrap:wrap;margin:14px 0 18px}
+    .chip{background:#e9eef1;border:1px solid #e0e7eb;border-radius:8px;padding:5px 10px;font-size:12px;color:#4f6571}
+    .chip strong{color:var(--ink);font-weight:650}
+    .card{background:var(--paper);border:1px solid var(--line);border-radius:16px;box-shadow:0 6px 24px #15374304;overflow:hidden}
+    .card-head{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:16px 20px;border-bottom:1px solid var(--line)}
+    h2{font-size:14px;margin:0;font-weight:700}
+    .hint{font-size:12px;color:var(--muted)}
+    .notice{background:#fff5dc;color:#705314;font-size:13px;padding:12px 20px;border-bottom:1px solid #efdfb5}
+    [hidden]{display:none!important}
+    .messages{height:clamp(240px,44vh,470px);overflow:auto;padding:18px 20px;overscroll-behavior:contain;scroll-behavior:smooth}
+    .empty{height:100%;min-height:180px;display:flex;flex-direction:column;justify-content:center;align-items:center;text-align:center;color:var(--muted);gap:8px}
+    .empty strong{font-size:17px;color:#49616d}
+    .empty span{font-size:13px;max-width:290px}
+    .message{margin:0 0 14px;padding:12px 14px;border:1px solid #e5ecef;border-radius:12px;background:#f8fafb}
+    .message.mine{background:var(--soft);border-color:#cce8de}
+    .message:last-child{margin-bottom:0}
+    .message-meta{display:flex;align-items:center;flex-wrap:wrap;gap:7px;font-size:11px;color:var(--muted);margin-bottom:5px}
+    .message-meta .name{color:var(--ink);font-size:13px;font-weight:650;overflow-wrap:anywhere}
+    .source{font-size:10px;line-height:1.5;border:1px solid #cbd9de;padding:0 5px;border-radius:4px;color:#52707b}
+    .message-text{white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.7}
+    .new-messages{display:block;margin:0 auto 10px;padding:5px 12px;border:1px solid #b9dcd1;border-radius:20px;background:var(--soft);color:var(--green);font-size:12px}
+    .compose{padding:18px 20px 16px;border-top:1px solid var(--line);background:#fff}
+    .name-row{display:flex;align-items:center;gap:10px;margin-bottom:12px}
+    label{font-size:13px;font-weight:650}
+    #name{width:160px;max-width:54vw;border:1px solid #cbd8de;border-radius:8px;padding:7px 10px;background:#fbfcfd;color:var(--ink)}
+    #name-count{margin-left:auto;white-space:nowrap}
+    .text-label{display:flex;justify-content:space-between;align-items:center;margin-bottom:7px;gap:8px}
+    textarea{width:100%;min-height:88px;max-height:240px;resize:vertical;padding:11px 12px;border:1px solid #cbd8de;border-radius:10px;color:var(--ink);background:#fbfcfd}
+    .send-row{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:10px}
+    .send{border:0;border-radius:9px;background:var(--green);color:white;font-weight:650;white-space:nowrap;padding:10px 19px}
+    .send:disabled{opacity:.48;cursor:default}
+    .feedback{font-size:12px;margin:10px 0 0;color:var(--muted);min-height:1.65em;overflow-wrap:anywhere}
+    .error,.over{color:#b54131!important}
+    .guide{margin-top:18px;padding:0 2px;color:var(--muted);font-size:12px}
+    .guide p{margin:7px 0}
+    .guide strong{color:#425c68}
+    .guide details{margin-top:12px;border-top:1px solid var(--line);padding-top:12px}
+    .guide summary{cursor:pointer;color:#425c68;font-weight:650}
+    .guide code{font-family:ui-monospace,monospace;font-size:11px;overflow-wrap:anywhere}
+    @media(max-width:480px){.shell{padding-top:23px}.card-head,.compose{padding-left:15px;padding-right:15px}.messages{padding:15px}.notice{padding:10px 15px}.send-row .hint{max-width:180px;font-size:11px}.chip{padding:4px 8px}.name-row{gap:8px}}
+    @media(prefers-reduced-motion:reduce){.messages{scroll-behavior:auto}}
+  </style>
+</head>
+<body>
+<main class="shell">
+  <header>
+    <div class="eyebrow">ESP32 · LOCAL CHAT</div>
+    <h1>无线留言站</h1>
+    <p class="intro">把手机、电脑连到同一块 ESP32。发一条消息，让另一台设备也能收到。</p>
+    <div id="connection" class="connection" role="status" aria-live="polite"><span class="dot" aria-hidden="true"></span><span id="connection-text">正在连接 ESP32…</span></div>
+    <div class="stats" aria-label="设备连接状态">
+      <span class="chip" title="连接 ESP32 热点的设备数，不是网页在线人数">Wi-Fi 设备 <strong id="wifi-count">—</strong></span>
+      <span class="chip">BLE 设备 <strong id="ble-count">—</strong></span>
+      <span class="chip">已运行 <strong id="uptime">—</strong></span>
+    </div>
+  </header>
+
+  <section class="card" aria-label="消息收发">
+    <div class="card-head"><h2>共享消息</h2><span class="hint">Wi-Fi · BLE · USB</span></div>
+    <div id="notice" class="notice" role="status" hidden></div>
+    <div id="messages" class="messages" role="log" aria-label="收到的消息" aria-live="polite" aria-relevant="additions">
+      <div id="empty" class="empty"><strong>从第一条消息开始</strong><span>在下方输入文字，另一台已连接的设备也可以查看。</span></div>
+    </div>
+    <button id="new-messages" class="new-messages" type="button" hidden>有新消息，点击查看 ↓</button>
+    <form id="form" class="compose">
+      <div class="name-row"><label for="name">昵称</label><input id="name" name="name" maxlength="20" autocomplete="nickname" required><span id="name-count" class="hint">0 / 20 字节</span></div>
+      <div class="text-label"><label for="message">发送一条消息</label><span id="message-count" class="hint">0 / 160 字节</span></div>
+      <textarea id="message" name="message" maxlength="160" rows="3" placeholder="例如：你好，另一台手机！" required></textarea>
+      <div class="send-row"><span class="hint">中文通常占 3 字节 · 电脑可按 Ctrl + Enter</span><button id="send" class="send" type="submit" disabled>发送消息 ↗</button></div>
+      <p id="feedback" class="feedback" role="status" aria-live="polite">消息先交给 ESP32，再由它转发给其他客户端。</p>
+    </form>
+  </section>
+
+  <aside class="guide" aria-label="连接方法">
+    <p><strong>Wi-Fi：</strong>两台手机或电脑都连接 <strong>ESP32-Lab</strong>，在浏览器打开 <strong>http://192.168.4.1</strong>。这个热点没有互联网，选择保持连接即可。</p>
+    <p>Wi-Fi 数量表示连接热点的设备数；BLE 数量表示蓝牙连接数。消息只保留有限的近期记录，ESP32 重启后会清空。</p>
+    <details><summary>另一台设备通过蓝牙接收，怎么做？</summary>
+      <p>使用 BLE 调试 App 连接 <strong>ESP32-Chat</strong>，开启 TX 特征的通知后，就能接收 ESP32 转发的消息；向 RX 特征写入 UTF-8 文字，就能发到这个网页。</p>
+      <p>蓝牙 App 与 Wi-Fi 网页可以互相传消息，无需同时使用两种连接。较长的蓝牙回复可能分成多次通知显示。</p>
+      <p>UART 服务：<code>6e400001-b5a3-f393-e0a9-e50e24dcca9e</code><br>RX 写入：<code>6e400002-b5a3-f393-e0a9-e50e24dcca9e</code><br>TX 通知：<code>6e400003-b5a3-f393-e0a9-e50e24dcca9e</code></p>
+    </details>
+  </aside>
+</main>
+<script>
+'use strict';
+// 本地 HTTP 客户端；页面资源随固件提供，无外部资源依赖。
+const $ = selector => document.querySelector(selector);
+const form = $('#form'), nameInput = $('#name'), messageInput = $('#message');
+const sendButton = $('#send'), feedback = $('#feedback'), messages = $('#messages');
+const empty = $('#empty'), newMessagesButton = $('#new-messages'), notice = $('#notice');
+const encoder = new TextEncoder();
+const byteLength = text => encoder.encode(text).length;
+let after = 0, lastUptime = null, timer = null, polling = false, pollAgain = false;
+let sending = false, connectionState = '', lastGap = '', seen = new Set();
+
+function getSaved(key) { try { return sessionStorage.getItem(key); } catch (_) { return null; } }
+function save(key, value) { try { sessionStorage.setItem(key, value); } catch (_) {} }
+let peer = Number(getSaved('esp32-chat-peer'));
+if (!Number.isInteger(peer) || peer <= 0 || peer > 0xffffffff) {
+  const random = new Uint32Array(1);
+  if (window.crypto && window.crypto.getRandomValues) window.crypto.getRandomValues(random);
+  else random[0] = Math.floor(Math.random() * 0xffffffff);
+  peer = random[0] || 1;
+  save('esp32-chat-peer', String(peer));
+}
+nameInput.value = getSaved('esp32-chat-name') || (/Mobi|Android/i.test(navigator.userAgent) ? '手机' : '电脑');
+
+function updateForm() {
+  const nameBytes = byteLength(nameInput.value.trim()), textBytes = byteLength(messageInput.value);
+  $('#name-count').textContent = nameBytes + ' / 20 字节';
+  $('#message-count').textContent = textBytes + ' / 160 字节';
+  $('#name-count').classList.toggle('over', nameBytes > 20);
+  $('#message-count').classList.toggle('over', textBytes > 160);
+  const valid = nameBytes > 0 && nameBytes <= 20 && textBytes <= 160 && messageInput.value.trim().length > 0
+    && !nameInput.value.includes('\0') && !messageInput.value.includes('\0');
+  sendButton.disabled = sending || !valid;
+  sendButton.textContent = sending ? '正在提交…' : '发送消息 ↗';
+}
+function setFeedback(text, isError = false) {
+  feedback.textContent = text;
+  feedback.classList.toggle('error', isError);
+}
+function setConnection(online) {
+  const next = online ? 'online' : 'offline';
+  if (connectionState === next) return;
+  const recovered = online && connectionState === 'offline';
+  connectionState = next;
+  $('#connection').className = 'connection ' + next;
+  $('#connection-text').textContent = online
+    ? (recovered ? '已重新连接 ESP32' : '已连接 ESP32')
+    : '暂时连不上，正在自动重试…';
+}
+function showNotice(text) { notice.textContent = text; notice.hidden = false; }
+function uptimeText(seconds) {
+  seconds = Math.max(0, Math.floor(Number(seconds) || 0));
+  const hours = Math.floor(seconds / 3600), minutes = Math.floor(seconds / 60) % 60;
+  return hours ? hours + ' 小时 ' + minutes + ' 分' : Math.floor(seconds / 60) + ' 分 ' + seconds % 60 + ' 秒';
+}
+async function request(path, options = {}) {
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 7000);
+  try {
+    const response = await fetch(path, { ...options, cache: 'no-store', signal: controller.signal });
+    const body = await response.json();
+    if (!response.ok) throw new Error(body.error || ('请求失败：HTTP ' + response.status));
+    return body;
+  } finally { clearTimeout(timeout); }
+}
+function scrollToLatest() {
+  messages.scrollTop = messages.scrollHeight;
+  newMessagesButton.hidden = true;
+}
+function resetHistory() {
+  after = 0;
+  seen.clear();
+  while (messages.firstChild) messages.removeChild(messages.firstChild);
+  messages.appendChild(empty);
+  empty.hidden = false;
+  newMessagesButton.hidden = true;
+  lastGap = '';
+  showNotice('ESP32 已重启，上一轮消息已清空。现在显示本次启动后的记录。');
+}
+function appendMessage(message) {
+  const id = Number(message.id);
+  if (!Number.isSafeInteger(id) || id <= 0 || seen.has(id)) return false;
+  seen.add(id);
+  empty.hidden = true;
+  const card = document.createElement('article');
+  card.className = 'message' + (Number(message.peer) === peer && message.source === 'WiFi' ? ' mine' : '');
+  card.dataset.id = String(id);
+  const meta = document.createElement('div'); meta.className = 'message-meta';
+  const name = document.createElement('span'); name.className = 'name'; name.textContent = String(message.name || '设备');
+  const source = document.createElement('span'); source.className = 'source'; source.textContent = String(message.source || '设备');
+  const time = document.createElement('span'); time.textContent = '#' + id + ' · 开机后 ' + uptimeText(Number(message.uptime_ms) / 1000);
+  const text = document.createElement('div'); text.className = 'message-text'; text.textContent = String(message.text == null ? '' : message.text);
+  meta.appendChild(name); meta.appendChild(source); meta.appendChild(time);
+  card.appendChild(meta); card.appendChild(text); messages.appendChild(card);
+  // 动态内容使用 textContent 渲染，避免将消息内容解析为 HTML。
+  const cards = messages.querySelectorAll('.message');
+  if (cards.length > 100) {
+    seen.delete(Number(cards[0].dataset.id));
+    cards[0].remove();
+  }
+  return true;
+}
+async function poll() {
+  if (polling) { pollAgain = true; return; }
+  polling = true;
+  clearTimeout(timer);
+  try {
+    const data = await request('/api/messages?after=' + after);
+    if (!Array.isArray(data.messages) || !Number.isSafeInteger(data.latest_id) || data.latest_id < 0
+        || !Number.isFinite(data.uptime_seconds)) throw new Error('设备响应格式不正确');
+    const restarted = data.latest_id < after || (lastUptime !== null && data.uptime_seconds < lastUptime);
+    if (restarted) { resetHistory(); pollAgain = true; }
+    lastUptime = data.uptime_seconds;
+    $('#wifi-count').textContent = String(data.wifi_clients == null ? '—' : data.wifi_clients);
+    $('#ble-count').textContent = String(data.ble_clients == null ? '—' : data.ble_clients);
+    $('#uptime').textContent = uptimeText(data.uptime_seconds);
+    setConnection(true);
+    if (data.gap && !restarted && lastGap !== String(data.oldest_id)) {
+      lastGap = String(data.oldest_id);
+      showNotice('ESP32 只保留有限的近期消息。较早的部分记录已经被覆盖，下面显示目前可读取的消息。');
+    }
+    const wasNearBottom = messages.scrollHeight - messages.scrollTop - messages.clientHeight < 70;
+    let added = false;
+    // 重启后的首个响应仍基于旧游标，可能未包含当前历史的起始记录。
+    // 将游标归零并重新查询，避免在处理该响应后跳过较早的新消息。
+    const incoming = restarted ? [] : data.messages;
+    incoming.slice().sort((a, b) => Number(a.id) - Number(b.id)).forEach(message => {
+      if (Number(message.id) > after) {
+        if (appendMessage(message)) added = true;
+        if (Number.isSafeInteger(message.id)) after = Math.max(after, message.id);
+      }
+    });
+    if (added && wasNearBottom) scrollToLatest();
+    else if (added) newMessagesButton.hidden = false;
+  } catch (_) {
+    setConnection(false);
+  } finally {
+    polling = false;
+    const delay = pollAgain ? 30 : (document.hidden ? 2500 : 800);
+    pollAgain = false;
+    timer = setTimeout(poll, delay);
+  }
+}
+function refreshSoon() {
+  if (polling) { pollAgain = true; return; }
+  clearTimeout(timer);
+  timer = setTimeout(poll, 20);
+}
+form.addEventListener('submit', async event => {
+  event.preventDefault();
+  updateForm();
+  if (sendButton.disabled) return;
+  const name = nameInput.value.trim(), text = messageInput.value;
+  save('esp32-chat-name', name);
+  sending = true;
+  updateForm();
+  setFeedback('正在把消息交给 ESP32…');
+  try {
+    const data = await request('/api/message', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ name, text, peer })
+    });
+    if (data.accepted !== true) throw new Error('设备没有确认接收');
+    if (messageInput.value === text) messageInput.value = '';
+    const idText = Number.isSafeInteger(data.id) && data.id > 0 ? ' #' + data.id : '';
+    setFeedback('消息' + idText + ' 已交给 ESP32，等待转发。此提示不表示其他设备已读。');
+    refreshSoon();
+  } catch (error) {
+    setFeedback('没有收到提交确认：' + error.message + '。内容已保留；再次发送可能产生重复消息。', true);
+  } finally {
+    sending = false;
+    updateForm();
+  }
+});
+nameInput.addEventListener('input', updateForm);
+messageInput.addEventListener('input', updateForm);
+messageInput.addEventListener('keydown', event => {
+  if (event.key === 'Enter' && event.ctrlKey && !event.isComposing) {
+    event.preventDefault();
+    if (!sendButton.disabled) sendButton.click();
+  }
+});
+newMessagesButton.addEventListener('click', scrollToLatest);
+messages.addEventListener('scroll', () => {
+  if (messages.scrollHeight - messages.scrollTop - messages.clientHeight < 40) newMessagesButton.hidden = true;
+});
+document.addEventListener('visibilitychange', () => { if (!document.hidden) refreshSoon(); });
+window.addEventListener('online', refreshSoon);
+updateForm();
+poll();
+</script>
+</body>
+</html>

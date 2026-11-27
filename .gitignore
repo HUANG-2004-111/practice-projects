@@ -1,0 +1,50 @@
+# Keil MDK build outputs
+Objects/
+Output/
+Listings/
+DebugConfig/
+*.o
+*.d
+*.crf
+*.i
+*.axf
+*.hex
+*.dep
+*.lst
+*.map
+*.lnp
+*.htm
+*.build_log.htm
+*.tra
+*.fed
+*.plg
+*.__i
+*._2i
+*.jdbg
+*.uvguix.*
+*.uvgui.*
+*.uvoptx
+*.uvopt
+*.scvd
+*.bak
+JLinkLog.txt
+JLinkSettings.ini
+
+# ESP-IDF build outputs
+build/
+sdkconfig.old
+dependencies.lock
+managed_components/
+
+# Editors and local settings
+.vscode/
+.idea/
+
+# Python / OpenMV local caches
+__pycache__/
+*.py[cod]
+
+# OS-generated files
+.DS_Store
+Thumbs.db
+desktop.ini

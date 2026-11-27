@@ -1,0 +1,5 @@
+# 保持原 NVS/PHY 地址，在现有 2 MB Flash 配置内扩大单应用空间。
+# Name, Type, SubType, Offset, Size, Flags
+nvs, data, nvs, 0x9000, 0x6000,
+phy_init, data, phy, 0xf000, 0x1000,
+factory, app, factory, 0x10000, 0x1F0000,
