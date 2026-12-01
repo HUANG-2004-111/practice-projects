@@ -12,9 +12,15 @@
 | [ESP32 多端消息中转](ESP32_Chat_Bridge/) | ESP32（ESP-IDF / FreeRTOS） | 基于 FreeRTOS 消息队列实现 Wi-Fi 网页、BLE 与 USB 串口三端文本互通，含历史缓冲与网页测试脚本 |
 | [2023-E：运动目标控制](2023-E/) | STM32F103C8T6 + OpenMV H7 Plus | 2023 年电赛 E 题基础题 2、3、4 问：矩形四角识别、相机—激光偏移换算、按键微调与四角巡边 |
 
-## 实物演示
+## 演示与预览
+
+### 色块追踪云台实物演示
 
 ![色块追踪云台演示](demos/color_tracking_demo.gif)
+
+### ESP32 最小系统板 3D PCB 预览
+
+![ESP32 最小系统板 3D 视图](ESP32_Minimal_Board/images/pcb_3d_front_iso.png)
 
 ## 开发环境
 
